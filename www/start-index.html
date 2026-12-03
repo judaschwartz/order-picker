@@ -4,16 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Start new order</title>
-  <meta charset="UTF-8">
   <link rel="stylesheet" href="style1.css">
   <script src="start-index.js"></script>
 </head>
 <body>
   <div id="start-page" class="picker-app">
     <h1>Start an Order</h1>
-    <div class="warn">WARNN</div>
+    <div class="warn">{{WARN}}</div>
     <form onsubmit="validateForm(event)" action="/" class="start">
-      <label for="data">Order ID*</label>
+      <label for="user">Order ID*</label>
       <input type="number" id="user" name="user" required>
       <div class="after-id">
         <label for="name">Name*</label>
@@ -24,7 +23,7 @@
           <span></span>
         </div>
         <div id="assist-box">
-          <p onclick="addAssist()">Click to Add assistant IDs (optional)</option></p>
+          <p onclick="addAssist()">Click to Add assistant IDs (optional)</p>
         </div>
         <div class="sides">
           <label><input type="radio" name="aisle" value="1">Left <small>(far end)</small></label>

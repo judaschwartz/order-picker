@@ -4,29 +4,28 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Last page</title>
-  <meta charset="UTF-8">
   <link rel="stylesheet" href="style1.css">
 </head>
 <body>
   <div class="picker-app">
-    <h1>Finished order #USER for ULAST</h1>
-    <p class="prod-name"><i>MUST Click submit button to print summary for cutomer</i></p>
-    <div class="warn">WARNN</div>
-    <form action="/">
-      <input type="text" id="lastUser" name="lastUser" hidden value="USER">
+    <h1>Finished order #{{USER}} for {{ULAST}}</h1>
+    <p class="prod-name"><i>MUST Click submit button to print summary for customer</i></p>
+    <div class="warn">{{WARN}}</div>
+    <form action="/" onsubmit="this.querySelector('button[type=submit]').disabled = true">
+      <input type="text" id="lastUser" name="lastUser" hidden value="{{USER}}">
       <label for="comment">Comments</label>
-      <textarea type="text" id="comment" name="comment">CMT</textarea>
+      <textarea type="text" id="comment" name="comment">{{CMT}}</textarea>
       <label for="picker">Picked by</label>
-      <input type="text" value="NEXT_LIST" disabled>
-      <input type="hidden" id="picker" name="picker">
-      <input type="hidden" id="assist" name="assist">
-      <button type="submit">Submit and Complete order #USER</button>
+      <input type="text" value="{{PICKED_BY}}" disabled>
+      <input type="hidden" id="picker" name="picker" value="{{PICKER}}">
+      <input type="hidden" id="assist" name="assist" value="{{ASSIST}}">
+      <button type="submit">Submit and Complete order #{{USER}}</button>
       <label for="print" id="print-check"><input id="print" name="print" checked type="checkbox">Print order on submit</label>
     </form>
     <a href="javascript:history.go(-1)">Back</a>
     <div class="picked other-itms">
       <p>Items Picked (click on row to go back to that item)</p>
-      DONE_LIST
+      {{DONE_LIST}}
     </div>
   </div>
   <script src="index.js"></script>
@@ -34,9 +33,6 @@
     if (document.querySelector('.discrepancy')) {
       alert('Not all items received, please double check that this is correct before completing order')
     }
-    const pickers = 'NEXT_LIST'?.split('# ')?.at(-1)?.slice(0, -1)?.split(',')
-    document.getElementById('picker').value = pickers?.[0]
-    document.getElementById('assist').value = pickers?.slice(1).join(',')
     window.history.forward() // Prevents user from going back to this page
     window.addEventListener('unload', function() {
       window.history.replaceState(null, '', '/no-back.html')

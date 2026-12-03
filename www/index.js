@@ -46,7 +46,8 @@ function goBack() {
   if (document.referrer.includes('user=')) {
     history.go(-1)
   } else {
-    location.href = url.pathname + `?deleteUser=${user}&picker=${picker}&assist=${assist}`
+    const params = new URLSearchParams({ deleteUser: user, picker: picker || '', assist: assist || '' })
+    location.href = `${url.pathname}?${params}`
   }
 }
 
@@ -82,7 +83,8 @@ let change
 function sendChange(elem, tr) {
   clearTimeout(change)
   change = setTimeout(() => {
-    fetch(`/?api=1&user=${user}&itm=${tr.dataset.itm}&qty=${elem.value}`).then(() => {
+    fetch(`/?api=1&user=${user}&itm=${tr.dataset.itm}&qty=${encodeURIComponent(elem.value)}`).then((res) => {
+      if (!res.ok) throw new Error(`server responded ${res.status}`)
       tr.querySelector('td:last-child').innerText = Number(tr.dataset.n) - elem.value
     }).catch((e) => {
       console.error('error sending change', e)
