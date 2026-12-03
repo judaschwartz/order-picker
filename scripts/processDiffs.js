@@ -1,37 +1,42 @@
 import fs from 'fs'
-const today = new Date().toLocaleDateString().split('/')
-const orderIdPrefix = process.env.ORDER_PREFIX || (Number(today[0]) > 6 ? 'S' : 'P') + (today[2].slice(-2))
-const path = `orders/${orderIdPrefix}/`
-const orderIds = Object.keys(JSON.parse(fs.readFileSync(`./${path}/orders.json`).toString()))
-const volunteers = fs.readFileSync(`${path}volunteers.csv`).toString().split('\n').map(l => l.split(','))
-let volunteersJson = JSON.parse(`{${volunteers.slice(1).map(l => `"${l[0]}": "${l[1]}"`).join(',')}}`)
-const resultsByUser = ['Order #, Picker, Comments, Missing items']
+import { ordersPath } from './lib/config.js'
+import { toCsvRow } from './lib/csv.js'
+import { pickerGroups, readVolunteers, volunteerNames } from './lib/data.js'
+import { decodeComment, readText } from './lib/util.js'
+
+const orderIds = Object.keys(JSON.parse(fs.readFileSync(ordersPath('orders.json'), 'utf8')))
+const names = volunteerNames(readVolunteers())
+const combined = readText(ordersPath('combined.txt')).split(',').map(s => s.trim()).filter(Boolean)
+const resultsByUser = [toCsvRow(['Order #', 'Picker', 'Comments', 'Missing items'])]
 const resultsByItm = {}
-let skipped = []
+const skipped = []
 orderIds.forEach(id => {
   const diff = [id]
-  if (fs.existsSync(`./${path}/gen/${id}.csv`)) {
-    const order = fs.readFileSync(`./${path}/gen/${id}.csv`).toString().split("\n").map(l => l.split(','))
-    if (order.filter(i => i[2]).length < 3) {
-      skipped.push(order[1][0] + ' - ' + id)
-      diff.push(order[1][2], order[1][1], 'ORDER WAS NOT PICKED')
+  const file = ordersPath('gen', `${id}.csv`)
+  if (fs.existsSync(file)) {
+    const order = fs.readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.split(','))
+    const pickers = pickerGroups(order[1][2]).map(g => g.split('-').map(v => `${v} (${names[v] ?? ''})`).join(' & ')).join(' | ')
+    if (order.slice(2).every(r => !r[2])) {
+      skipped.push(`${order[1][0]} - ${id}`)
+      diff.push(pickers, decodeComment(order[1][1]), 'ORDER WAS NOT PICKED')
     } else {
-      diff.push(order[1][2].split(':').map(p => p.split('-').map(v => `${v} (${volunteersJson[v]})`).join(' & ')).join(' | '), order[1][1])
-      order.slice(2).forEach((r, i) => {
-        const ordered = Number(r[1]) || 0
-        const picked = Number(r[2]) || 0
-        const name = r[0]
-        if (ordered != picked) {
-          diff.push(`${ordered - picked} ${name} (${r[3]})`)
-          resultsByItm[name] = resultsByItm[name] ? [...resultsByItm[name], [`${ordered - picked} ${id}`]] : [[`${r[3]}`, `${ordered - picked} ${id}`]]
+      diff.push(pickers, decodeComment(order[1][1]))
+      order.slice(2).forEach(r => {
+        const missing = (Number(r[1]) || 0) - (Number(r[2]) || 0)
+        if (missing) {
+          diff.push(`${missing} ${r[0]} (${r[3]})`)
+          resultsByItm[r[0]] = resultsByItm[r[0]] || [r[3]]
+          resultsByItm[r[0]].push(`${missing} ${id}`)
         }
       })
     }
+  } else if (combined.includes(id)) {
+    diff.push('', '', 'Order was combined with another order')
   } else {
     diff.push('', '', 'Order record does not exist')
   }
-  resultsByUser.push(diff.join(','))
+  resultsByUser.push(toCsvRow(diff))
 })
 console.log(skipped, skipped.length, ' Orders not filled yet')
-fs.writeFileSync(`${path}resultsByUser.csv`, resultsByUser.join("\n"))
-fs.writeFileSync(`${path}resultsByItm.csv`, Object.entries(resultsByItm).map(a => a.join(',')).join("\n"))
+fs.writeFileSync(ordersPath('resultsByUser.csv'), resultsByUser.join('\n'))
+fs.writeFileSync(ordersPath('resultsByItm.csv'), Object.entries(resultsByItm).map(([name, cells]) => toCsvRow([name, ...cells])).join('\n'))

@@ -1,11 +1,12 @@
 const url = new URL(location.href)
 const deleteUser = Number(url.searchParams.get('deleteUser'))
-const pickerId = Number(url.searchParams.get('picker')) 
+const pickerId = Number(url.searchParams.get('picker'))
 const assists = url.searchParams.get('assist')
 window.history.replaceState(null, '', url.pathname)
-const orders = JSON.parse(`ORDERS`)
-const blocked = `BLOCKED`.split(',').map(Number)
-const volunteers = JSON.parse(`VOLUNTEERS`)
+const orders = {{ORDERS}}
+const blocked = {{BLOCKED}}
+const volunteers = {{VOLUNTEERS}}
+const prefix = {{PREFIX}}
 function validateForm(event) {
   const user = parseInt(document.getElementById('user').value.trim())
   const name = document.getElementById('name').value.trim().toUpperCase()
@@ -13,7 +14,7 @@ function validateForm(event) {
   document.getElementById('name').value = name
   if (!user || !orders[user]) {
     alert('Invalid order ID.')
-    refreshPage()
+    document.getElementById('user').focus()
     event.preventDefault()
   } else if (user && blocked.includes(user)) {
     alert('This order # is blocked. Please ask driver to pull to side and wait for management to unblock this order.')
@@ -29,7 +30,7 @@ function addAssist() {
 }
 function refreshPage() {
   const assist = [...document.querySelectorAll('.assist')].map(i => i.value).filter(Boolean).join(',')
-  const refreshUrl = `/?deleteUser=${document.querySelector('#user').value}&picker=${document.querySelector('#picker').value}&assist=${assist}"`
+  const refreshUrl = `/?deleteUser=${document.querySelector('#user').value}&picker=${document.querySelector('#picker').value}&assist=${assist}`
   document.getElementById('start-page').innerHTML = `<p>Timed out</p><a href="${refreshUrl}">Back to START an order</a>`
 }
 window.addEventListener('load', function() {
@@ -51,7 +52,7 @@ window.addEventListener('load', function() {
       alert('This order # is blocked. Please ask driver to pull to side and wait for management to speak to them.')
     }
   })
-  document.querySelector('#user').insertAdjacentHTML('beforeBegin', '<b>PREFIX-</b>')
+  document.querySelector('#user').insertAdjacentHTML('beforeBegin', `<b>${prefix}-</b>`)
   document.querySelector('#picker').addEventListener('change', function () {
     const vol = parseInt(this.value.trim())
     if (volunteers[vol]) {
