@@ -4,6 +4,7 @@ import { spawn, execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { join } from 'node:path'
 import { ROOT } from '../scripts/lib/config.js'
+import { parseCsv } from '../scripts/lib/csv.js'
 
 const PREFIX = `TEST_${process.pid}`
 const DIR = join(ROOT, 'orders', PREFIX)
@@ -129,11 +130,14 @@ test('volunteer names with quotes survive a restart', async () => {
 })
 
 test('combine, block and separate orders', async () => {
+  const totalsBefore = (await get('/kadmin?page=items')).text.match(/<table>.*<\/table>/s)[0]
   let page = await get('/kadmin?page=combo&id1=106&id2=106')
   assert.match(page.text, /can not combine an order with itself/)
   page = await get('/kadmin?page=combo&id1=107&id2=106')
   assert.match(page.text, /new order ID is 106107/)
   assert.ok(fs.existsSync(join(DIR, 'gen/106-combo.csv')))
+  const totalsCombined = (await get('/kadmin?page=items')).text.match(/<table>.*<\/table>/s)[0]
+  assert.equal(totalsCombined, totalsBefore, 'combined orders still count in item totals')
   page = await get('/?user=106&picker=998')
   assert.match(page.text, /pick order #106107 instead/)
   page = await get('/kadmin?page=block&block=107')
@@ -166,4 +170,9 @@ test('admin pages render', async () => {
   }
   const items = (await get('/kadmin?page=items')).text
   assert.match(items, /<tr><td>A3<\/td><td>cups<\/td><td>\d+<\/td><td>\d+<\/td><td>-?\d+<\/td><\/tr>/)
+})
+
+test('parseCsv handles quotes and rejects unclosed quotes in strict mode', () => {
+  assert.deepEqual(parseCsv('\uFEFFa,"b,""c"""\r\n1,2'), [['a', 'b,"c"'], ['1', '2']])
+  assert.throws(() => parseCsv('a,"b\n1,2', { strict: true }), /unclosed quote/)
 })

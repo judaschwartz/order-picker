@@ -83,6 +83,12 @@ const comboPairs = () => {
   return pairs
 }
 const pairContaining = (id) => comboPairs().find(p => p.id1 === id || p.id2 === id)
+const comboPair = (comboId) => comboPairs().find(p => p.comboId === comboId)
+// A combined order is a test order if any of the orders inside it is
+function isTestOrder (id) {
+  const pair = comboPair(id)
+  return pair ? isTestOrder(pair.id1) || isTestOrder(pair.id2) : Number(id) >= TEST_ORDER_MIN_ID
+}
 
 const numOrders = () => Object.keys(ordersJson).filter(id => !blocked.includes(id) && !combined.includes(id)).length
 const inProgress = () => pickLine.length - 1
@@ -127,15 +133,16 @@ function queuePrint (sheet) {
 
 function printOrder (id, order, printer = '') {
   const baseId = id.replace(/-combo$/, '')
-  const pair = comboPairs().find(p => p.comboId === baseId)
+  const pair = comboPair(baseId)
   const pickerId = lastPickers(order[1][2])[0] || ADMIN_ID
-  if (pair) {
-    console.log(`${baseId} is a combo order, also printing original orders`)
-    ;[pair.id1, pair.id2].forEach(originalId => {
-      const original = readOrder(`${originalId}-combo`)
-      if (original) queuePrint({ id: originalId, order: original, comboOf: baseId, printer })
-    })
-  }
+  if (pair) console.log(`${baseId} is a combo order, also printing original orders`)
+  const printOriginals = ({ id1, id2 }) => [id1, id2].forEach(originalId => {
+    const inner = comboPair(originalId)
+    if (inner) return printOriginals(inner)
+    const original = readOrder(`${originalId}-combo`) || readOrder(originalId)
+    if (original) queuePrint({ id: originalId, order: original, comboOf: baseId, printer })
+  })
+  if (pair) printOriginals(pair)
   return queuePrint({ id: baseId, order, pickerId, pickerName: volunteerName(pickerId) || '', isCombo: Boolean(pair), printer })
 }
 
@@ -180,9 +187,10 @@ function completeOrder (id, query) {
   if (query.print) printOrder(id, order)
 
   if (lineIndex > -1) {
-    const pick = pickLine.splice(lineIndex, 1)[0]
-    savePickLine()
+    const pick = pickLine[lineIndex]
     appendCompleted(pickDuration(pick))
+    pickLine.splice(lineIndex, 1)
+    savePickLine()
     console.log(`moved #${id} from picking line to completed orders`)
   } else {
     appendCompleted(pickDuration([ordersJson[id] || order[1][0], id, query.picker, '', '', 'offList']))
@@ -461,12 +469,12 @@ function combineOrders (id1, id2) {
   const name = csvSafe(`${ord1[1][0]} & ${ord2[1][0]}`)
   const comment = [ord1[1][1], ord2[1][1]].filter(Boolean).join('&#010;')
   writeOrder(comboId, [ord1[0], [name, comment, '', total, ''], ...items])
-  fs.renameSync(orderFile(id1), orderFile(`${id1}-combo`))
-  fs.renameSync(orderFile(id2), orderFile(`${id2}-combo`))
   ordersJson[comboId] = name
   combined.push(id1, id2)
   saveOrdersJson()
   saveCombined()
+  fs.renameSync(orderFile(id1), orderFile(`${id1}-combo`))
+  fs.renameSync(orderFile(id2), orderFile(`${id2}-combo`))
   console.log(`combined orders ${id1} and ${id2} new order ID is ${comboId}`)
   return `combined orders ${id1} and ${id2} new order ID is ${comboId}`
 }
@@ -511,7 +519,7 @@ function itemTotals () {
   const totals = new Map()
   fs.readdirSync(ordersPath('gen')).forEach(file => {
     const match = file.match(/^(\d+)\.csv$/)
-    if (!match || Number(match[1]) >= TEST_ORDER_MIN_ID) return
+    if (!match || isTestOrder(match[1])) return
     const order = readOrder(match[1])
     order?.slice(2).forEach(r => {
       if (!r[0]) return
