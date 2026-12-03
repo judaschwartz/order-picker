@@ -1,5 +1,5 @@
 // Minimal RFC 4180 CSV parser: handles quoted fields, escaped quotes, CRLF and a UTF-8 BOM
-export function parseCsv (text) {
+export function parseCsv (text, { strict = false } = {}) {
   const rows = []
   let row = []
   let field = ''
@@ -18,6 +18,7 @@ export function parseCsv (text) {
       row.push(field); rows.push(row); row = []; field = ''
     } else field += c
   }
+  if (strict && inQuotes) throw new Error(`unclosed quote (") in row ${rows.length + 1}`)
   if (field !== '' || row.length) { row.push(field); rows.push(row) }
   return rows
 }

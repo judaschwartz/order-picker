@@ -11,13 +11,20 @@ const path = ordersPath()
 if (!fs.existsSync(ordersPath('allOrders.csv')) || !fs.existsSync(ordersPath('nameSlot.csv'))) {
   fail(`Missing allOrders.csv or nameSlot.csv in ${path} please add and try again`)
 }
-const withProduce = ORDER_PREFIX[0] === 'P' || process.env.PRODUCE === 'true'
+const withProduce = process.env.PRODUCE ? process.env.PRODUCE === 'true' : ORDER_PREFIX[0] === 'P'
 const PRODUCE_QTYS = ['4', '2', '4', '3', '1'] // apple, carrot, onion, orange, potato
 
+const readCsv = (file) => {
+  try {
+    return parseCsv(fs.readFileSync(ordersPath(file), 'utf8'), { strict: true })
+  } catch (error) {
+    fail(`Could not read ${file}: ${error.message}`)
+  }
+}
 const isBlank = (row) => row.every(c => !c.trim())
 // nameSlot.csv columns: pick seq, slot, name, expected total qty (optional)
-const names = parseCsv(fs.readFileSync(ordersPath('nameSlot.csv'), 'utf8')).slice(1).filter(r => !isBlank(r)).map(r => r.map(c => c.trim()))
-const orderRows = parseCsv(fs.readFileSync(ordersPath('allOrders.csv'), 'utf8')).filter(r => !isBlank(r)).map(r => r.map(c => c.trim()))
+const names = readCsv('nameSlot.csv').slice(1).filter(r => !isBlank(r)).map(r => r.map(c => c.trim()))
+const orderRows = readCsv('allOrders.csv').filter(r => !isBlank(r)).map(r => r.map(c => c.trim()))
 // allOrders.csv columns: name, spouse, phone, ...items, [produce Y/N on pesach], order ID
 const itemColumns = (row) => row.slice(3, withProduce ? -2 : -1)
 const hasItems = (row) => itemColumns(row).some(q => parseInt(q) > 0)
